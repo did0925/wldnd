@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>포근포근 오목 AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Gaegu&family=Nanum+Gothic:wght@400;700&display=swap');
+
+        body {
+            background: linear-gradient(135deg, #fdfcfb 0%, #e2d1c3 100%);
+            font-family: 'Nanum Gothic', sans-serif;
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fancy-font {
+            font-family: 'Gaegu', cursive;
+        }
+
+        /* Board Container with fixed aspect ratio */
+        .board-container {
+            position: relative;
+            background-color: #e6be8a;
+            padding: 10px;
+            border: 8px solid #c49a6c;
+            border-radius: 12px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+            width: 90vw;
+            max-width: 600px;
+            aspect-ratio: 1 / 1;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(19, 1fr);
+            grid-template-rows: repeat(19, 1fr);
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            position: relative;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Grid lines */
+        .cell::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 1px;
+            background-color: rgba(92, 64, 51, 0.4);
+            top: 50%;
+            left: 0;
+        }
+
+        .cell::after {
+            content: '';
+            position: absolute;
+            width: 1px;
+            height: 100%;
+            background-color: rgba(92, 64, 51, 0.4);
+            left: 50%;
+            top: 0;
+        }
+
+        .stone {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            z-index: 10;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 1px 2px 3px rgba(0,0,0,0.3);
+        }
+
+        .stone.black {
+            background: radial-gradient(circle at 35% 35%, #444, #000);
+        }
+
+        .stone.white {
+            background: radial-gradient(circle at 35% 35%, #fff, #d1d1d1);
+            border: 1px solid #ccc;
+        }
+
+        .last-move-indicator {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            background-color: #ff4500;
+            border-radius: 50%;
+            z-index: 20;
+            box-shadow: 0 0 4px #ff4500;
+        }
+
+        .animal-img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Header Section with Animal Images -->
+    <div class="flex items-center gap-4 mb-6 relative z-10">
+        <img src="https://images.unsplash.com/photo-1534133070782-b42e7e00da30?w=200&h=200&fit=crop" alt="Bear" class="animal-img animate-bounce-slow">
+        <div class="text-center">
+            <h1 class="text-4xl md:text-5xl font-bold text-amber-900 fancy-font mb-1">포근포근 오목 판</h1>
+            <p class="text-amber-700 font-medium text-sm">귀여운 동물 친구들과 함께해요!</p>
+        </div>
+        <img src="https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?w=200&h=200&fit=crop" alt="Rabbit" class="animal-img animate-bounce-slow" style="animation-delay: 1.5s;">
+    </div>
+
+    <div class="flex flex-col lg:flex-row items-center lg:items-start gap-8 bg-white/70 backdrop-blur-sm p-6 md:p-8 rounded-[3rem] shadow-2xl border-4 border-white max-w-6xl w-full">
+        
+        <!-- Game Board Area -->
+        <div class="board-container">
+            <div id="game-board" class="board"></div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="flex flex-col gap-6 w-full lg:w-64">
+            <div class="bg-amber-50 p-6 rounded-3xl border-2 border-amber-100">
+                <p class="text-[10px] font-bold text-amber-400 uppercase tracking-widest mb-2">Game Status</p>
+                <div id="turn-indicator" class="flex items-center gap-3">
+                    <div id="turn-stone" class="w-6 h-6 rounded-full bg-black shadow-md"></div>
+                    <span id="turn-text" class="text-lg font-bold text-amber-900 fancy-font">내 차례예요!</span>
+                </div>
+                <div id="ai-thinking" class="hidden mt-2 text-rose-500 font-bold flex items-center gap-2">
+                    <span class="animate-pulse">💭 AI 친구가 수 읽는 중...</span>
+                </div>
+            </div>
+
+            <div id="winner-display" class="hidden p-6 rounded-3xl bg-indigo-600 text-white shadow-xl text-center">
+                <p class="text-2xl fancy-font mb-1">경기 종료!</p>
+                <p class="font-bold text-lg"><span id="winner-name"></span> 승리!</p>
+            </div>
+
+            <button onclick="resetGame()" class="py-4 bg-amber-800 hover:bg-amber-900 text-white text-xl font-bold rounded-2xl transition-all shadow-lg fancy-font transform active:scale-95">
+                새 게임 시작
+            </button>
+
+            <div class="bg-white/50 p-4 rounded-xl text-[11px] text-amber-800 border border-amber-50 leading-relaxed italic">
+                "곰돌이는 가로세로를 잘 보고, 토끼는 대각선을 좋아해요!"
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 19;
+        let board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(null));
+        let currentPlayer = 'black'; 
+        let gameOver = false;
+        let lastMove = null;
+
+        const boardElement = document.getElementById('game-board');
+        const turnStone = document.getElementById('turn-stone');
+        const turnText = document.getElementById('turn-text');
+        const winnerDisplay = document.getElementById('winner-display');
+        const winnerName = document.getElementById('winner-name');
+        const aiThinking = document.getElementById('ai-thinking');
+
+        // Initialize board UI
+        function initBoard() {
+            boardElement.innerHTML = '';
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.onclick = () => handleCellClick(r, c);
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        // Handle player move
+        async function handleCellClick(r, c) {
+            if (gameOver || board[r][c] || currentPlayer === 'white') return;
+
+            placeStone(r, c, 'black');
+            
+            if (checkWin(r, c, 'black')) {
+                endGame('플레이어');
+                return;
+            }
+
+            // Switch to AI
+            currentPlayer = 'white';
+            updateUI();
+            
+            aiThinking.classList.remove('hidden');
+            await new Promise(resolve => setTimeout(resolve, 600)); // Artificial thinking time
+            
+            makeAIMove();
+        }
+
+        // Place stone on UI and board array
+        function placeStone(r, c, type) {
+            board[r][c] = type;
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[r * BOARD_SIZE + c];
+            
+            const stone = document.createElement('div');
+            stone.className = `stone ${type}`;
+            cell.appendChild(stone);
+
+            const indicator = document.querySelector('.last-move-indicator');
+            if (indicator) indicator.remove();
+            
+            const newIndicator = document.createElement('div');
+            newIndicator.className = 'last-move-indicator';
+            cell.appendChild(newIndicator);
+            
+            lastMove = { r, c };
+        }
+
+        // AI Logic: Finds the best move using heuristic evaluation
+        function makeAIMove() {
+            if (gameOver) return;
+
+            const bestMove = findBestMove();
+            placeStone(bestMove.r, bestMove.c, 'white');
+
+            if (checkWin(bestMove.r, bestMove.c, 'white')) {
+                endGame('AI 친구');
+                return;
+            }
+
+            currentPlayer = 'black';
+            aiThinking.classList.add('hidden');
+            updateUI();
+        }
+
+        function findBestMove() {
+            let bestScore = -Infinity;
+            let move = { r: 9, c: 9 };
+
+            if (!lastMove) return move;
+
+            for (let r = 0; r < BOARD_SIZE; r++) {
+                for (let c = 0; c < BOARD_SIZE; c++) {
+                    if (board[r][c] === null) {
+                        if (!isNearStone(r, c)) continue;
+
+                        let score = evaluatePoint(r, c);
+                        if (score > bestScore) {
+                            bestScore = score;
+                            move = { r, c };
+                        }
+                    }
+                }
+            }
+            return move;
+        }
+
+        // Check if there's any stone within 1-cell radius to optimize AI calculation
+        function isNearStone(r, c) {
+            const range = 1;
+            for (let i = -range; i <= range; i++) {
+                for (let j = -range; j <= range; j++) {
+                    let nr = r + i, nc = c + j;
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+                        if (board[nr][nc] !== null) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function evaluatePoint(r, c) {
+            // Weights AI offense slightly more than defense (1.4x)
+            return getScore(r, c, 'white') * 1.4 + getScore(r, c, 'black');
+        }
+
+        // Heuristic scoring for a specific spot
+        function getScore(r, c, color) {
+            let totalScore = 0;
+            const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+
+            directions.forEach(([dr, dc]) => {
+                let line = 1;
+                let openEnds = 0;
+
+                [1, -1].forEach(side => {
+                    let nr = r + dr * side;
+                    let nc = c + dc * side;
+                    while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === color) {
+                        line++;
+                        nr += dr * side;
+                        nc += dc * side;
+                    }
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === null) {
+                        openEnds++;
+                    }
+                });
+
+                if (line >= 5) totalScore += 1000000;
+                else if (line === 4) {
+                    if (openEnds === 2) totalScore += 150000;
+                    else if (openEnds === 1) totalScore += 20000;
+                }
+                else if (line === 3) {
+                    if (openEnds === 2) totalScore += 10000;
+                    else if (openEnds === 1) totalScore += 1500;
+                }
+                else if (line === 2) {
+                    if (openEnds === 2) totalScore += 1000;
+                }
+            });
+
+            return totalScore;
+        }
+
+        // Standard Win Check
+        function checkWin(r, c, color) {
+            const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+            return directions.some(([dr, dc]) => {
+                let count = 1;
+                [1, -1].forEach(side => {
+                    let nr = r + dr * side;
+                    let nc = c + dc * side;
+                    while (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE && board[nr][nc] === color) {
+                        count++;
+                        nr += dr * side;
+                        nc += dc * side;
+                    }
+                });
+                return count >= 5;
+            });
+        }
+
+        function updateUI() {
+            if (currentPlayer === 'black') {
+                turnStone.className = 'w-6 h-6 rounded-full bg-black shadow-md';
+                turnText.innerText = '내 차례예요!';
+            } else {
+                turnStone.className = 'w-6 h-6 rounded-full bg-white border border-amber-200 shadow-md';
+                turnText.innerText = 'AI 친구 차례!';
+            }
+        }
+
+        function endGame(winner) {
+            gameOver = true;
+            winnerName.innerText = winner;
+            winnerDisplay.classList.remove('hidden');
+            aiThinking.classList.add('hidden');
+        }
+
+        function resetGame() {
+            board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(null));
+            currentPlayer = 'black';
+            gameOver = false;
+            lastMove = null;
+            winnerDisplay.classList.add('hidden');
+            aiThinking.classList.add('hidden');
+            updateUI();
+            initBoard();
+        }
+
+        window.onload = initBoard;
+    </script>
+</body>
+</html>
